@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import Layout from '../../layout/Layout';
+import useAuthStore from '../../store/useAuthStore'; 
+import { getFormattedDate, getWeekday } from '../../utils/dateHelpers';
 import { 
   BookOpen, Video, CheckCircle, Award, 
   TrendingUp, Clock, ChevronRight, Upload, Calendar
@@ -10,26 +13,36 @@ import 'react-circular-progressbar/dist/styles.css';
 
 const Dashboard = () => {
   const [data, setData] = useState(null);
+  const navigate = useNavigate();
+  
+  // Zustand store-dan user məlumatını götürürük
+  const user = useAuthStore((state) => state.user);
+
+
 
   useEffect(() => {
     const token = localStorage.getItem('token');
     
     if (!token) {
-    navigate('/login');
-    return;
-  }
+      navigate('/login');
+      return;
+    }
+
     axios.get('http://localhost:5000/api/dashboard/summary', {
       headers: { Authorization: `Bearer ${token}` }
     })
     .then(res => setData(res.data))
-    .catch(err => console.error("Xəta:", err));
-  }, []);
+    .catch(err => {
+      console.error("Xəta:", err);
+      if (err.response?.status === 401) navigate('/login');
+    });
+  }, [navigate]);
 
-  if (!data) return (
+  if (!data || !user) return (
     <div className="h-screen flex items-center justify-center bg-[#F8FAFC]">
       <div className="animate-pulse flex flex-col items-center gap-2">
         <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-slate-400 font-bold italic text-xs uppercase tracking-widest">Senior.az Yüklənir</p>
+        <p className="text-slate-400 font-bold italic text-xs uppercase tracking-widest">Gradebook Yüklənir</p>
       </div>
     </div>
   );
@@ -38,25 +51,29 @@ const Dashboard = () => {
     <Layout>
       <div className="max-w-7xl mx-auto pb-12">
         
-        {/* Üst Başlıq */}
+        {/* Üst Başlıq - Dinamik Tarix İlə */}
         <header className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <h1 className="text-4xl font-black text-slate-900 italic tracking-tight">
-              Xoş gəldin, {data.user.fullName}! 👋
+              Xoş gəldin, {user.fullName}! 👋
             </h1>
             <p className="text-slate-500 font-medium mt-1 flex items-center gap-2">
               <Calendar size={16} className="text-blue-600" /> Bugün üçün olan akademik vəziyyətin
             </p>
           </div>
           <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-slate-100 hidden md:block">
-            <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">27 Yanvar 2026</p>
-            <p className="text-slate-900 font-bold italic">Çərşənbə axşamı</p>
-          </div>
+  <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">
+    {getFormattedDate()}
+  </p>
+  <p className="text-slate-900 font-bold italic">
+    {getWeekday()}
+  </p>
+</div>
         </header>
 
         <div className="grid grid-cols-12 gap-8 items-stretch">
           
-          {/* 1. BUGÜNKÜ CƏDVƏL (Hündür Kart) */}
+          {/* 1. BUGÜNKÜ CƏDVƏL */}
           <div className="col-span-12 lg:col-span-4 flex flex-col">
             <div className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100 flex-1">
               <div className="flex justify-between items-center mb-8">
@@ -65,27 +82,29 @@ const Dashboard = () => {
               </div>
               
               <div className="space-y-6">
-                {data.lessons.map((lesson, idx) => (
-                  <div key={idx} className="flex gap-4 group">
-                    <div className="flex flex-col items-center">
-                      <div className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-50"></div>
-                      <div className="w-0.5 h-full bg-slate-100 mt-2"></div>
+                {data.lessons && data.lessons.length > 0 ? (
+                  data.lessons.map((lesson, idx) => (
+                    <div key={idx} className="flex gap-4 group">
+                      <div className="flex flex-col items-center">
+                        <div className="w-3 h-3 rounded-full bg-blue-600 ring-4 ring-blue-50"></div>
+                        <div className="w-0.5 h-full bg-slate-100 mt-2"></div>
+                      </div>
+                      <div className="pb-4">
+                        <p className="text-[10px] font-black text-slate-400 uppercase tabular-nums">{lesson.startTime}</p>
+                        <h4 className="font-bold text-slate-800 text-sm group-hover:text-blue-600 transition-colors">{lesson.topic || lesson.title}</h4>
+                        <p className="text-[10px] text-slate-500 font-bold mt-1 italic">{lesson.roomNumber}</p>
+                      </div>
                     </div>
-                    <div className="pb-4">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tabular-nums">{lesson.startTime}</p>
-                      <h4 className="font-bold text-slate-800 text-sm group-hover:text-blue-600 transition-colors">{lesson.topic}</h4>
-                      <p className="text-[10px] text-slate-500 font-bold mt-1 italic">{lesson.roomNumber}</p>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="text-slate-400 text-sm italic">Bugün üçün dərs tapılmadı.</p>
+                )}
               </div>
             </div>
           </div>
 
-          {/* 2. STATİSTİKALAR VƏ DİGƏRLƏRİ */}
+          {/* 2. STATİSTİKALAR */}
           <div className="col-span-12 lg:col-span-8 space-y-8">
-            
-            {/* Üst iki bərabər kart */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100 flex items-center justify-between h-48">
                 <div>
@@ -117,7 +136,6 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* Orta üç bərabər kart */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                <div className="bg-white p-6 rounded-[32px] shadow-sm border border-slate-100 flex flex-col justify-center items-center text-center h-44">
                   <CheckCircle className="text-emerald-500 mb-2" size={28} />
@@ -137,14 +155,14 @@ const Dashboard = () => {
                </div>
             </div>
 
-            {/* Alt geniş kart: İmtahanlar */}
+            {/* İmtahanlar Kartı */}
             <div className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100">
                 <div className="flex justify-between items-center mb-6">
                     <h3 className="font-black text-slate-800 italic uppercase text-xs tracking-[0.2em]">Yaxınlaşan İmtahanlar</h3>
                     <TrendingUp size={18} className="text-slate-300" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   {data.stats.upcomingTests.map((test, i) => (
+                   {data.stats.upcomingTests && data.stats.upcomingTests.map((test, i) => (
                      <div key={i} className="flex justify-between items-center p-5 bg-slate-50/50 rounded-2xl border border-transparent hover:border-slate-200 hover:bg-white transition-all group">
                         <span className="text-xs font-bold text-slate-700 italic group-hover:text-blue-600">{test.subject}</span>
                         <div className="flex items-center gap-2">

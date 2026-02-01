@@ -1,39 +1,43 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-import { Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import useAuthStore from '../../store/useAuthStore'; // Store-u import edirik
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  
   const navigate = useNavigate();
+  const loginStore = useAuthStore((state) => state.login); // Store-dan login funksiyasını götürürük
+  const logoutStore = useAuthStore((state) => state.logout); // Store-dan logout funksiyasını götürürük
+
+  // 1. Səhifə yüklənəndə köhnə qalıqları təmizləyirik (Store vasitəsilə)
+  useEffect(() => {
+    logoutStore();
+  }, [logoutStore]);
 
   const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  e.preventDefault();
+  setLoading(true);
 
-    try {
-    const payload = { email, password };
-    const res = await axios.post('http://localhost:5000/api/auth/login', payload);
+  try {
+    const res = await axios.post('http://localhost:5000/api/auth/login', { email, password });
 
     if (res.data.token) {
-      // 1. Tokeni yadda saxla
-      localStorage.setItem('token', res.data.token);
-      // 2. İstifadəçi məlumatlarını yadda saxla (Dashboard-da adını göstərmək üçün)
-      localStorage.setItem('user', JSON.stringify(res.data.user));
+      // 1. Store-u yenilə
+      loginStore(res.data.user, res.data.token);
       
-      // 3. Digər komponentlərin (məsələn, Sidebar) yenilənməsi üçün event göndər
-      window.dispatchEvent(new Event('storage'));
-      
-      // 4. ƏN VACİB: Yönləndirmə
-      console.log("Giriş uğurludur, Dashboard-a gedilir...");
-      navigate('/dashboard');
+      console.log("LocalStorage yoxlanılır:", localStorage.getItem('token'));
+
+      // 2. Əgər navigate hələ də ilişirsə, səhifəni tam yeniləyərək keç:
+      // Bu, React state-nin "donub qalmasını" 100% həll edir.
+      window.location.href = '/dashboard'; 
     }
   } catch (err) {
-    alert(err.response?.data?.message || "Giriş zamanı xəta.");
+    alert(err.response?.data?.message || "Xəta!");
   } finally {
     setLoading(false);
   }
@@ -81,7 +85,7 @@ const Login = () => {
 
           <button
             type="submit"
-            className="w-full bg-gray-900 text-white font-bold py-4 rounded-2xl hover:bg-black transition-all"
+            className="w-full bg-gray-900 text-white font-bold py-4 rounded-2xl hover:bg-black transition-all disabled:opacity-50"
             disabled={loading}
           >
             {loading ? "Gözləyin..." : "Daxil Ol"}
