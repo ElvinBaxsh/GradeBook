@@ -30,7 +30,7 @@ This repository contains both parts of the app:
 ```bash
 cd gradebook-backend
 npm install
-# create a .env file: PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, JWT_SECRET
+# add a .env file with your PostgreSQL settings
 npm start       # http://localhost:5000
 ```
 
